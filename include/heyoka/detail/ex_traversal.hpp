@@ -42,9 +42,8 @@ using sargs_ptr_set = boost::unordered_flat_set<const std::vector<expression> *>
 template <typename T>
 using sargs_ptr_map = boost::unordered_flat_map<const std::vector<expression> *, T>;
 
-// NOTE: here we define a couple of stack data structures to be used when traversing
-// the nodes of an expression. We use boost::small_vector in order to avoid paying for
-// heap allocations on small expressions.
+// NOTE: here we define a couple of stack data structures to be used when traversing the nodes of an expression. We use
+// Boost's small_vector in order to avoid paying for heap allocations on small expressions.
 constexpr std::size_t static_ex_traversal_stack_size = 20;
 
 using traverse_stack
