@@ -35,13 +35,13 @@
 #include <mp++/real.hpp>
 
 #include <heyoka/detail/ed_data.hpp>
-#include <heyoka/detail/event_detection.hpp>
 #include <heyoka/detail/fwd_decl.hpp>
 #include <heyoka/detail/llvm_helpers.hpp>
 #include <heyoka/detail/num_utils.hpp>
 #include <heyoka/detail/optional_s11n.hpp>
 #include <heyoka/detail/poly_ival.hpp>
 #include <heyoka/detail/safe_integer.hpp>
+#include <heyoka/detail/taylor_deduce_cooldown.hpp>
 #include <heyoka/detail/tbb_isolated.hpp>
 #include <heyoka/find_real_poly_roots.hpp>
 #include <heyoka/llvm_state.hpp>
