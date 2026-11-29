@@ -8,7 +8,6 @@
 
 #include <heyoka/config.hpp>
 
-#include <cfenv>
 #include <cmath>
 #include <concepts>
 #include <cstdint>
@@ -22,13 +21,6 @@
 #include <vector>
 
 #include <boost/multiprecision/cpp_int.hpp>
-#include <boost/predef/architecture.h>
-
-#if BOOST_ARCH_X86_64
-
-#include <xmmintrin.h>
-
-#endif
 
 #include <llvm/IR/Type.h>
 
@@ -42,7 +34,6 @@
 
 #include <heyoka/detail/llvm_helpers.hpp>
 #include <heyoka/detail/poly_ival.hpp>
-#include <heyoka/detail/type_traits.hpp>
 #include <heyoka/kw.hpp>
 #include <heyoka/llvm_state.hpp>
 
@@ -360,87 +351,6 @@ TEST_CASE("errors")
     REQUIRE_THROWS_MATCHES(
         detail::llvm_add_poly_eval_enclosure(s, "eval_2", fp_t, std::numeric_limits<std::uint32_t>::max(), 2),
         std::overflow_error, Message("Overflow detected in llvm_add_poly_eval_enclosure()"));
-}
-
-#if BOOST_ARCH_X86_64
-
-// The types for which the function operates only on the MXCSR register (i.e., the types which are mapped to the LLVM
-// float/double types, see llvm_set_rounding_up()).
-template <typename T>
-constexpr bool uses_mxcsr = detail::is_ieee754_binary32<T> || detail::is_ieee754_binary64<T>;
-
-// Mask of the rounding control field (bits 13 and 14) in the MXCSR register.
-constexpr unsigned mxcsr_rc_mask = 0x6000;
-
-// Mask of all the bits of the MXCSR register except the rounding control field.
-constexpr unsigned mxcsr_non_rc_mask = 0xFFFF9FFF;
-
-// Values of the rounding control field for rounding up and down.
-constexpr unsigned mxcsr_rc_up = 0x4000;
-constexpr unsigned mxcsr_rc_down = 0x2000;
-
-#endif
-
-// Fetch the rounding mode for the floating-point type T in the same way as the function does (see
-// llvm_set_rounding_up()): on x86-64 with float/double, the rounding control field of the MXCSR register, otherwise the
-// value returned by std::fegetround().
-template <typename T>
-int get_rounding()
-{
-#if BOOST_ARCH_X86_64
-    if constexpr (uses_mxcsr<T>) {
-        return static_cast<int>(_mm_getcsr() & mxcsr_rc_mask);
-    } else {
-        return std::fegetround();
-    }
-#else
-    return std::fegetround();
-#endif
-}
-
-// Restore the rounding mode r returned by get_rounding() for the floating-point type T.
-template <typename T>
-void restore_rounding(int r)
-{
-#if BOOST_ARCH_X86_64
-    if constexpr (uses_mxcsr<T>) {
-        _mm_setcsr((_mm_getcsr() & mxcsr_non_rc_mask) | static_cast<unsigned>(r));
-    } else {
-        REQUIRE(std::fesetround(r) == 0);
-    }
-#else
-    REQUIRE(std::fesetround(r) == 0);
-#endif
-}
-
-// Set the rounding mode for the floating-point type T to rounding up, in the same way as get_rounding().
-template <typename T>
-void set_rounding_up()
-{
-#if BOOST_ARCH_X86_64
-    if constexpr (uses_mxcsr<T>) {
-        _mm_setcsr((_mm_getcsr() & mxcsr_non_rc_mask) | mxcsr_rc_up);
-    } else {
-        REQUIRE(std::fesetround(FE_UPWARD) == 0);
-    }
-#else
-    REQUIRE(std::fesetround(FE_UPWARD) == 0);
-#endif
-}
-
-// Set the rounding mode for the floating-point type T to rounding down, in the same way as get_rounding().
-template <typename T>
-void set_rounding_down()
-{
-#if BOOST_ARCH_X86_64
-    if constexpr (uses_mxcsr<T>) {
-        _mm_setcsr((_mm_getcsr() & mxcsr_non_rc_mask) | mxcsr_rc_down);
-    } else {
-        REQUIRE(std::fesetround(FE_DOWNWARD) == 0);
-    }
-#else
-    REQUIRE(std::fesetround(FE_DOWNWARD) == 0);
-#endif
 }
 
 TEST_CASE("caller rounding mode")

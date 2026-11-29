@@ -13,6 +13,13 @@
 #include <vector>
 
 #include <boost/multiprecision/cpp_int.hpp>
+#include <boost/predef/architecture/x86/64.h>
+
+#if BOOST_ARCH_X86_64
+
+#include <xmmintrin.h>
+
+#endif
 
 #if defined(HEYOKA_HAVE_REAL128)
 
@@ -348,6 +355,86 @@ bool ival_arith_supported()
     }
 }
 
+#if BOOST_ARCH_X86_64
+
+namespace
+{
+
+// The types for which heyoka's interval arithmetic operates only on the MXCSR register (i.e., the types which are
+// mapped to the LLVM float/double types, see llvm_set_rounding_up()).
+template <typename T>
+constexpr bool uses_mxcsr = heyoka::detail::is_ieee754_binary32<T> || heyoka::detail::is_ieee754_binary64<T>;
+
+// Mask of the rounding control field (bits 13 and 14) in the MXCSR register.
+constexpr unsigned mxcsr_rc_mask = 0x6000;
+
+// Mask of all the bits of the MXCSR register except the rounding control field.
+constexpr unsigned mxcsr_non_rc_mask = 0xFFFF9FFF;
+
+// Values of the rounding control field for rounding up and down.
+constexpr unsigned mxcsr_rc_up = 0x4000;
+constexpr unsigned mxcsr_rc_down = 0x2000;
+
+} // namespace
+
+#endif
+
+template <typename T>
+int get_rounding()
+{
+#if BOOST_ARCH_X86_64
+    if constexpr (uses_mxcsr<T>) {
+        return static_cast<int>(_mm_getcsr() & mxcsr_rc_mask);
+    } else {
+        return std::fegetround();
+    }
+#else
+    return std::fegetround();
+#endif
+}
+
+template <typename T>
+void restore_rounding(int r)
+{
+#if BOOST_ARCH_X86_64
+    if constexpr (uses_mxcsr<T>) {
+        _mm_setcsr((_mm_getcsr() & mxcsr_non_rc_mask) | static_cast<unsigned>(r));
+    } else {
+        REQUIRE(std::fesetround(r) == 0);
+    }
+#else
+    REQUIRE(std::fesetround(r) == 0);
+#endif
+}
+
+template <typename T>
+void set_rounding_up()
+{
+#if BOOST_ARCH_X86_64
+    if constexpr (uses_mxcsr<T>) {
+        _mm_setcsr((_mm_getcsr() & mxcsr_non_rc_mask) | mxcsr_rc_up);
+    } else {
+        REQUIRE(std::fesetround(FE_UPWARD) == 0);
+    }
+#else
+    REQUIRE(std::fesetround(FE_UPWARD) == 0);
+#endif
+}
+
+template <typename T>
+void set_rounding_down()
+{
+#if BOOST_ARCH_X86_64
+    if constexpr (uses_mxcsr<T>) {
+        _mm_setcsr((_mm_getcsr() & mxcsr_non_rc_mask) | mxcsr_rc_down);
+    } else {
+        REQUIRE(std::fesetround(FE_DOWNWARD) == 0);
+    }
+#else
+    REQUIRE(std::fesetround(FE_DOWNWARD) == 0);
+#endif
+}
+
 // Generate a random value of type T approximately uniformly distributed in [lo, hi]. The value is the sum of two
 // doubles, thus for the types wider than double it can have up to about 106 significant bits.
 template <typename T>
@@ -371,6 +458,22 @@ template bool ival_arith_supported<float>();
 template bool ival_arith_supported<double>();
 template bool ival_arith_supported<long double>();
 
+template int get_rounding<float>();
+template int get_rounding<double>();
+template int get_rounding<long double>();
+
+template void restore_rounding<float>(int);
+template void restore_rounding<double>(int);
+template void restore_rounding<long double>(int);
+
+template void set_rounding_up<float>();
+template void set_rounding_up<double>();
+template void set_rounding_up<long double>();
+
+template void set_rounding_down<float>();
+template void set_rounding_down<double>();
+template void set_rounding_down<long double>();
+
 template float rand_uniform<float>(std::mt19937 &, double, double);
 template double rand_uniform<double>(std::mt19937 &, double, double);
 template long double rand_uniform<long double>(std::mt19937 &, double, double);
@@ -380,6 +483,10 @@ template long double rand_uniform<long double>(std::mt19937 &, double, double);
 template bool add_honours_rounding<mppp::real128>();
 template bool mul_honours_rounding<mppp::real128>();
 template bool ival_arith_supported<mppp::real128>();
+template int get_rounding<mppp::real128>();
+template void restore_rounding<mppp::real128>(int);
+template void set_rounding_up<mppp::real128>();
+template void set_rounding_down<mppp::real128>();
 template mppp::real128 rand_uniform<mppp::real128>(std::mt19937 &, double, double);
 
 #endif
