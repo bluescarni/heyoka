@@ -38,6 +38,7 @@ void ed_jit_data<T>::load(boost::archive::binary_iarchive &ia, unsigned)
 
     // Fetch the function pointers from the LLVM state.
     m_fex_check = reinterpret_cast<fex_check_t>(m_state.jit_lookup("fex_check"));
+    m_eval_enclosure = reinterpret_cast<eval_enclosure_t>(m_state.jit_lookup("eval_enclosure"));
 }
 
 // Explicit instantiations.

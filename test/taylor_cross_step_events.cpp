@@ -631,8 +631,14 @@ TEST_CASE("sign update exact nonzero")
     }
 }
 
-// Sign update in case of overflow: if the interval evaluation of the event function at the end of the step overflows,
-// the exact evaluation stores the correct sign.
+// Sign update near the overflow threshold: at the end of the step, the value of the event function is close to DBL_MAX,
+// and a term of its Taylor polynomial exceeds DBL_MAX. The stored sign must still be correct.
+//
+// NOTE: with an FMA primitive, the interval evaluation computes 1e308 * 2 - 1e308 with a single rounding: nothing
+// overflows, and the enclosure is exactly the value of the event function. Without an FMA primitive, the product
+// 1e308 * 2 overflows, and one bound of the enclosure is infinite, but the other bound is finite and decides the sign.
+// In both cases, the sign is decided by the interval evaluation, without resorting to the exact evaluation (which is
+// tested by the "sign update exact zero" and "sign update exact nonzero" test cases).
 TEST_CASE("sign update overflow")
 {
     using nt_ev_t = taylor_adaptive<double>::nt_event_t;
@@ -661,8 +667,9 @@ TEST_CASE("sign update overflow")
                                                   },
                                                   kw::cross_step = true)}};
 
-            // First step: g triggers at t = s. At the end of the step, g = 1e308 * s, but the interval evaluation
-            // overflows (1e308 * 2 > DBL_MAX) and the sign is computed by the exact evaluation.
+            // First step: g triggers at t = s. At the end of the step, g = 1e308 * s, while the term of degree 1 of
+            // its Taylor polynomial is 1e308 * 2 * s, which exceeds DBL_MAX in absolute value (see the NOTE at the top
+            // of the test case).
             REQUIRE(std::get<0>(ta.step(2. * s)) == taylor_outcome::time_limit);
             REQUIRE(g_records.size() == 1u);
             REQUIRE(g_records[0].first == s);

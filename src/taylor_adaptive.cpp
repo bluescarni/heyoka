@@ -904,13 +904,19 @@ void taylor_adaptive_update_ev_signs_end_step(const T &h, auto &edd, const auto 
 
         // As a last resort, we rigorously evaluate the Taylor series at the end of the step.
         //
-        // First, we try with interval arithmetic.
+        // First, we try with the JITted rigorous poly eval enclosure.
         //
-        // NOTE: we can replace ed_poly_eval_sign_ival() with a JIT-compiled implementation for performance, if
-        // necessary.
-        if (const auto sign_end_ival = ed_poly_eval_sign_ival(cfs_span, h)) {
-            assert(*sign_end_ival == 1 || *sign_end_ival == -1);
-            ev_signs_end_step[idx] = static_cast<event_sign_end_step>(*sign_end_ival);
+        // Compute the enclosure.
+        T enc[] = {num_zero_like(h), num_zero_like(h)};
+        edd.m_jit_data->m_eval_enclosure(cfs_span.data(), &h, enc);
+
+        // Check the sign of the enclosure.
+        if (enc[0] > 0) {
+            ev_signs_end_step[idx] = positive;
+            continue;
+        }
+        if (enc[1] < 0) {
+            ev_signs_end_step[idx] = negative;
             continue;
         }
 

@@ -898,14 +898,19 @@ void taylor_adaptive_batch_update_ev_signs_end_step(const T &h, auto &edd, const
 
         // As a last resort, we rigorously evaluate the Taylor series at the end of the step.
         //
-        // First, we try with interval arithmetic.
+        // First, we try with the JITted rigorous poly eval enclosure.
         //
-        // NOTE: we can replace ed_poly_eval_sign_ival() with a JIT-compiled implementation for performance, if
-        // necessary.
-        if (const auto sign_end_ival = ed_poly_eval_sign_ival(cfs_span, h, boost::numeric_cast<std::size_t>(batch_idx),
-                                                              boost::numeric_cast<std::size_t>(batch_size))) {
-            assert(*sign_end_ival == 1 || *sign_end_ival == -1);
-            ev_signs_end_step[flat_ev_idx] = static_cast<event_sign_end_step>(*sign_end_ival);
+        // Compute the enclosure.
+        T enc[] = {0, 0};
+        edd.m_jit_data->m_eval_enclosure(cfs_span.data() + batch_idx, &h, enc);
+
+        // Check the sign of the enclosure.
+        if (enc[0] > 0) {
+            ev_signs_end_step[flat_ev_idx] = positive;
+            continue;
+        }
+        if (enc[1] < 0) {
+            ev_signs_end_step[flat_ev_idx] = negative;
             continue;
         }
 

@@ -41,11 +41,15 @@ template <typename T>
 struct ed_jit_data {
     // fex_check function type.
     using fex_check_t = void (*)(const T *, const T *, std::uint32_t *, T *) noexcept;
+    // Function type for the rigorous poly eval enclosure.
+    using eval_enclosure_t = void (*)(const T *, const T *, T *) noexcept;
 
     // The LLVM state.
     llvm_state m_state;
     // The JIT-compiled fast exclusion check used during event detection.
     fex_check_t m_fex_check = nullptr;
+    // The JIT-compiled rigorous poly eval enclosure.
+    eval_enclosure_t m_eval_enclosure = nullptr;
 
     void save(boost::archive::binary_oarchive &, unsigned) const;
     void load(boost::archive::binary_iarchive &, unsigned);

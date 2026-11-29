@@ -9,10 +9,6 @@
 #ifndef HEYOKA_DETAIL_EVENT_DETECTION_HPP
 #define HEYOKA_DETAIL_EVENT_DETECTION_HPP
 
-#include <cstddef>
-#include <optional>
-#include <span>
-
 #include <heyoka/config.hpp>
 
 HEYOKA_BEGIN_NAMESPACE
@@ -22,10 +18,6 @@ namespace detail
 
 template <typename T>
 T taylor_deduce_cooldown(T, T);
-
-template <typename T>
-[[nodiscard]] std::optional<int> ed_poly_eval_sign_ival(std::span<const T>, const T &, std::size_t offset = 0,
-                                                        std::size_t stride = 1);
 
 } // namespace detail
 

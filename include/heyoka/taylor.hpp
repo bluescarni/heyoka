@@ -1154,7 +1154,8 @@ namespace detail
 // - 7: replaced aligned_buffer with aligned_vector.
 // - 8: re-organised internal layout.
 // - 9: several changes in the internal data layout and in the prototypes of jit-compiled functions.
-inline constexpr int taylor_adaptive_s11n_version = 9;
+// - 10: new jitted functions for event detection.
+inline constexpr int taylor_adaptive_s11n_version = 10;
 
 // Boost s11n class version history for taylor_adaptive_batch:
 //
@@ -1167,7 +1168,8 @@ inline constexpr int taylor_adaptive_s11n_version = 9;
 // - 6: replaced aligned_buffer with aligned_vector.
 // - 7: re-organised internal layout.
 // - 8: several changes in the internal data layout and in the prototypes of jit-compiled functions.
-inline constexpr int taylor_adaptive_batch_s11n_version = 8;
+// - 9: new jitted functions for event detection.
+inline constexpr int taylor_adaptive_batch_s11n_version = 9;
 
 } // namespace detail
 
