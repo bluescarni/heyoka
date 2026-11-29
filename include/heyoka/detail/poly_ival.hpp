@@ -55,6 +55,10 @@ template <typename T>
 [[nodiscard]] HEYOKA_DLL_PUBLIC std::pair<std::vector<llvm::Value *>, std::vector<llvm::Value *>>
 llvm_poly_ival_de_casteljau_half(const llvm_ival_guard &, const std::vector<llvm::Value *> &);
 
+// Helper to add a function to evaluate a polynomial at a point, producing a rigorous enclosure for the result.
+HEYOKA_DLL_PUBLIC llvm::Function *llvm_add_poly_eval_enclosure(llvm_state &, const std::string &, llvm::Type *,
+                                                               std::uint32_t, std::uint32_t);
+
 } // namespace detail
 
 HEYOKA_END_NAMESPACE
