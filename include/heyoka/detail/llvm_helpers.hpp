@@ -237,6 +237,7 @@ public:
     [[nodiscard]] llvm::Value *ival_add(llvm::Value *, llvm::Value *) const;
     [[nodiscard]] llvm::Value *ival_mul_nn_val(llvm::Value *, llvm::Value *) const;
     [[nodiscard]] llvm::Value *ival_mul_nn_val_add(llvm::Value *, llvm::Value *, llvm::Value *) const;
+    [[nodiscard]] llvm::Value *ival_mul_nn_ival_add(llvm::Value *, llvm::Value *, llvm::Value *) const;
     [[nodiscard]] llvm::Value *ival_mul_zlb_add_val(llvm::Value *, llvm::Value *, llvm::Value *) const;
     [[nodiscard]] llvm::Value *val_mul_nn_ival(llvm::Value *, llvm::Value *) const;
     [[nodiscard]] llvm::Value *ival_div_pos_val(llvm::Value *, llvm::Value *) const;
