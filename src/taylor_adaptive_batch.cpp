@@ -38,8 +38,6 @@
 
 #include <fmt/format.h>
 
-#include <mp++/rational.hpp>
-
 #if defined(HEYOKA_HAVE_REAL128)
 
 #include <mp++/real128.hpp>
@@ -52,6 +50,7 @@
 #include <heyoka/detail/ed_data.hpp>
 #include <heyoka/detail/llvm_helpers.hpp>
 #include <heyoka/detail/logging_impl.hpp>
+#include <heyoka/detail/poly_ival.hpp>
 #include <heyoka/detail/safe_integer.hpp>
 #include <heyoka/detail/ta_jit_data.hpp>
 #include <heyoka/detail/taylor_adaptive_i_data.hpp>
@@ -915,23 +914,8 @@ void taylor_adaptive_batch_update_ev_signs_end_step(const T &h, auto &edd, const
         }
 
         // Interval arithmetic could not determine the sign: evaluate the Taylor series exactly in rational arithmetic.
-        //
-        // NOTE: the conversion of a finite floating-point value to a rational is exact. The conversions must be
-        // explicit, because mixed operations between rationals and floating-point values produce floating-point
-        // results.
-        using rat_t = mppp::rational<1>;
-        const auto h_rat = static_cast<rat_t>(h);
-
-        // Small helper to fetch the coefficient of the given input degree from cfs for the current lane.
-        const auto fetch_cf
-            = [&](const auto degree) -> const T & { return cfs_span[(degree * batch_size) + batch_idx]; };
-
-        auto acc = static_cast<rat_t>(fetch_cf(order));
-        for (auto i = order; i > 0u; --i) {
-            acc *= h_rat;
-            acc += static_cast<rat_t>(fetch_cf(i - 1u));
-        }
-        ev_signs_end_step[flat_ev_idx] = static_cast<event_sign_end_step>(mppp::sgn(acc));
+        ev_signs_end_step[flat_ev_idx]
+            = static_cast<event_sign_end_step>(poly_exact_sign(cfs_span.data() + batch_idx, order, h, batch_size));
     }
 }
 

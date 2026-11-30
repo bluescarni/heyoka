@@ -184,6 +184,7 @@ set(HEYOKA_SRC_FILES
     "${CMAKE_CURRENT_SOURCE_DIR}/src/detail/poly_ival/count_sign_changes.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/detail/poly_ival/de_casteljau_half.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/detail/poly_ival/eval_enclosure.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/detail/poly_ival/exact_sign.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/detail/event_detection.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/detail/llvm_helpers.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/detail/llvm_helpers_arith.cpp"

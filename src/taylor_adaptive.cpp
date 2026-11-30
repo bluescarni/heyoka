@@ -38,7 +38,6 @@
 
 #endif
 
-#include <mp++/rational.hpp>
 #include <mp++/real.hpp>
 
 #include <heyoka/continuous_output.hpp>
@@ -48,6 +47,7 @@
 #include <heyoka/detail/llvm_helpers.hpp>
 #include <heyoka/detail/logging_impl.hpp>
 #include <heyoka/detail/num_utils.hpp>
+#include <heyoka/detail/poly_ival.hpp>
 #include <heyoka/detail/safe_integer.hpp>
 #include <heyoka/detail/ta_jit_data.hpp>
 #include <heyoka/detail/taylor_adaptive_i_data.hpp>
@@ -921,18 +921,8 @@ void taylor_adaptive_update_ev_signs_end_step(const T &h, auto &edd, const auto 
         }
 
         // Interval arithmetic could not determine the sign: evaluate the Taylor series exactly in rational arithmetic.
-        //
-        // NOTE: the conversion of a finite floating-point value to a rational is exact. The conversions must be
-        // explicit, because mixed operations between rationals and floating-point values produce floating-point
-        // results.
-        using rat_t = mppp::rational<1>;
-        const auto h_rat = static_cast<rat_t>(h);
-        auto acc = static_cast<rat_t>(cfs_span.back());
-        for (auto i = cfs_span.size() - 1u; i > 0u; --i) {
-            acc *= h_rat;
-            acc += static_cast<rat_t>(cfs_span[i - 1u]);
-        }
-        ev_signs_end_step[idx] = static_cast<event_sign_end_step>(mppp::sgn(acc));
+        ev_signs_end_step[idx]
+            = static_cast<event_sign_end_step>(poly_exact_sign(cfs_span.data(), cfs_span.size() - 1u, h, 1));
     }
 }
 
