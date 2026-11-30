@@ -244,23 +244,23 @@ void check_infinite_cfs(deriv_t<T> deriv, const T &zero, const T &one, const T &
         // The lower bound of the derivative of x + x**2 + x**3.
         const T lo = (x_lo == 0) ? T(1) : T(6);
 
-        for (auto k = 1; k <= 3; ++k) {
+        for (auto k = 1u; k <= 3u; ++k) {
             std::vector<T> enc(2, zero);
 
             // [-inf, 1].
             auto cfs = point_cfs<T>({zero, one, one, one});
-            cfs[2 * k] = inf;
+            cfs[2u * k] = inf;
             deriv(cfs.data(), bounds.data(), enc.data());
             REQUIRE(enc == std::vector<T>{-inf, T(6)});
 
             // [1, inf].
             cfs = point_cfs<T>({zero, one, one, one});
-            cfs[2 * k + 1] = inf;
+            cfs[2u * k + 1u] = inf;
             deriv(cfs.data(), bounds.data(), enc.data());
             REQUIRE(enc == std::vector<T>{lo, inf});
 
             // [-inf, inf].
-            cfs[2 * k] = inf;
+            cfs[2u * k] = inf;
             deriv(cfs.data(), bounds.data(), enc.data());
             REQUIRE(enc == std::vector<T>{-inf, inf});
         }
