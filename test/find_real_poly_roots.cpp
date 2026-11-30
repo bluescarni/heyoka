@@ -1174,7 +1174,9 @@ TEST_CASE("find_real_poly_roots wide undecided interval")
 // value of the polynomial at tau = 1/2 is computed as an interval straddling zero in both isolation passes, and the
 // root at tau = 1/2 ends up in the two adjacent undecided intervals [1/2 - 2**-p, 1/2) and [1/2, 1/2 + 2**-p). These
 // are merged into a single undecided range whose midpoint is exactly 1/2: the root must be reported once, exactly at
-// t = 5 (t = -5 for the mirror image), with an empty direction. The other two roots are found by the root finder.
+// t = 5 (t = -5 for the mirror image). Because the root is simple, the enclosure of the derivative over the range
+// excludes zero and the direction (1 for both polynomials) is determined. The other two roots are found by the root
+// finder.
 //
 // NOTE: the tolerance k = 160 for the other two roots has been measured by exact emulation (the maximum distance is
 // 131 floating-point values).
@@ -1184,15 +1186,14 @@ TEST_CASE("find_real_poly_roots merged undecided intervals")
     tuple_for_each(fixed_fp_types, [](auto x) {
         using fp_t = decltype(x);
 
-        // Helper to check that the polynomial with coefficients cfs has a root exactly at root0 with an empty
-        // direction, followed by two roots within 160 floating-point values of root1 and root2, with directions -1
-        // and 1.
+        // Helper to check that the polynomial with coefficients cfs has a root exactly at root0 with direction 1,
+        // followed by two roots within 160 floating-point values of root1 and root2, with directions -1 and 1.
         const auto check
             = [](const std::vector<fp_t> &cfs, fp_t h, const rat_t &root0, const rat_t &root1, const rat_t &root2) {
                   const auto ret = run_find_roots(cfs, h, fp_t(0));
                   REQUIRE(ret.size() == 3u);
                   REQUIRE(within_steps(ret[0].t, root0, 0));
-                  REQUIRE(!ret[0].dir);
+                  REQUIRE(ret[0].dir == 1);
                   REQUIRE(within_steps(ret[1].t, root1, 160));
                   REQUIRE(ret[1].dir == -1);
                   REQUIRE(within_steps(ret[2].t, root2, 160));
@@ -1224,7 +1225,7 @@ TEST_CASE("find_real_poly_roots merged undecided intervals real")
                 REQUIRE(root.t.get_prec() == prec);
             }
             REQUIRE(within_steps(ret[0].t, root0, 0));
-            REQUIRE(!ret[0].dir);
+            REQUIRE(ret[0].dir == 1);
             REQUIRE(within_steps(ret[1].t, root1, 160));
             REQUIRE(ret[1].dir == -1);
             REQUIRE(within_steps(ret[2].t, root2, 160));

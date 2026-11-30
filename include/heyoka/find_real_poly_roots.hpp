@@ -16,6 +16,8 @@
 #include <string>
 #include <vector>
 
+#include <mp++/fwd.hpp>
+
 #include <heyoka/config.hpp>
 #include <heyoka/detail/fwd_decl.hpp>
 #include <heyoka/detail/llvm_fwd.hpp>
@@ -124,6 +126,34 @@ public:
     ~frpr_workspace();
 };
 
+namespace detail
+{
+
+// Boost s11n class version history for frpr_workspace:
+//
+// - 1: added new JIT-compiled function.
+inline constexpr int frpr_workspace_s11n_version = 1;
+
+} // namespace detail
+
 HEYOKA_END_NAMESPACE
+
+// Set the Boost s11n class version for frpr_workspace.
+BOOST_CLASS_VERSION(heyoka::frpr_workspace<float>, heyoka::detail::frpr_workspace_s11n_version);
+BOOST_CLASS_VERSION(heyoka::frpr_workspace<double>, heyoka::detail::frpr_workspace_s11n_version);
+
+#if defined(HEYOKA_HAVE_LONG_DOUBLE)
+
+BOOST_CLASS_VERSION(heyoka::frpr_workspace<long double>, heyoka::detail::frpr_workspace_s11n_version);
+
+#endif
+
+#if defined(HEYOKA_HAVE_REAL128)
+
+BOOST_CLASS_VERSION(heyoka::frpr_workspace<mppp::real128>, heyoka::detail::frpr_workspace_s11n_version);
+
+#endif
+
+BOOST_CLASS_VERSION(heyoka::frpr_workspace<mppp::real>, heyoka::detail::frpr_workspace_s11n_version);
 
 #endif

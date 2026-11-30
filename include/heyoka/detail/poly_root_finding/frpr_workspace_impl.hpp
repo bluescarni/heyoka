@@ -50,6 +50,8 @@ struct frpr_workspace_jit_data {
     using decasteljau_func_3n_t = void (*)(mppp::real *, mppp::real *, const mppp::real *) noexcept;
     // The root finder function to be used in isolating intervals.
     using root_finder_func_t = void (*)(const T *, const T *, const std::int32_t *, T *) noexcept;
+    // The function to evaluate the derivative of a polynomial with interval coefficients over an interval.
+    using deriv_enclosure_func_t = void (*)(const T *, const T *, T *) noexcept;
 
     // The LLVM state.
     llvm_state m_state;
@@ -59,6 +61,7 @@ struct frpr_workspace_jit_data {
     bernstein_func_3n_t m_bernstein_func_3n = nullptr;
     decasteljau_func_3n_t m_decasteljau_func_3n = nullptr;
     root_finder_func_t m_root_finder_func = nullptr;
+    deriv_enclosure_func_t m_deriv_enclosure_func = nullptr;
 
     // NOTE: needed only for s11n.
     frpr_workspace_jit_data();
