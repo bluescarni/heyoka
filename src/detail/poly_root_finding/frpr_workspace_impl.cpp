@@ -36,9 +36,9 @@
 
 #include <mp++/real.hpp>
 
-#include <heyoka/detail/event_detection.hpp>
 #include <heyoka/detail/llvm_func_create.hpp>
 #include <heyoka/detail/llvm_helpers.hpp>
+#include <heyoka/detail/poly_ival.hpp>
 #include <heyoka/detail/poly_root_finding/frpr_workspace_impl.hpp>
 #include <heyoka/detail/poly_root_finding/vector_cache.hpp>
 #include <heyoka/detail/safe_integer.hpp>
@@ -142,7 +142,7 @@ void frpr_workspace_add_bernstein(const std::string &name, llvm_state &s, llvm::
     }
 
     // Run the Bernstein conversion.
-    const auto [bern_cfs, rescaled_cfs] = llvm_ed_ival_poly_bernstein(ivg, cfs, h);
+    const auto [bern_cfs, rescaled_cfs] = llvm_poly_ival_bernstein(ivg, cfs, h);
 
     // Store the results.
     for (std::uint32_t i = 0; i <= n; ++i) {
@@ -248,7 +248,7 @@ void frpr_workspace_add_de_casteljau(const std::string &name, llvm_state &s, llv
     }
 
     // Run the de Casteljau split.
-    const auto [left_cfs, right_cfs] = llvm_ed_ival_de_casteljau_half(ivg, cfs);
+    const auto [left_cfs, right_cfs] = llvm_poly_ival_de_casteljau_half(ivg, cfs);
 
     // Store the results.
     for (std::uint32_t i = 0; i <= n; ++i) {

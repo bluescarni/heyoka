@@ -320,6 +320,24 @@ bool mul_honours_rounding();
 template <typename T>
 bool ival_arith_supported();
 
+// Fetch the rounding mode for the floating-point type T in the same way as heyoka's interval arithmetic does (see
+// llvm_set_rounding_up()): on x86-64 with float/double, the rounding control field of the MXCSR register, otherwise the
+// value returned by std::fegetround().
+template <typename T>
+int get_rounding();
+
+// Restore the rounding mode r returned by get_rounding() for the floating-point type T.
+template <typename T>
+void restore_rounding(int);
+
+// Set the rounding mode for the floating-point type T to rounding up, in the same way as get_rounding().
+template <typename T>
+void set_rounding_up();
+
+// Set the rounding mode for the floating-point type T to rounding down, in the same way as get_rounding().
+template <typename T>
+void set_rounding_down();
+
 // Generate a random value of type T approximately uniformly distributed in [lo, hi].
 template <typename T>
 T rand_uniform(std::mt19937 &, double, double);

@@ -7,6 +7,12 @@ Changelog
 Changes
 ~~~~~~~
 
+- In cross-step event detection, the signs of the event functions at the end of an integration step are now
+  determined via a JIT-compiled interval arithmetic evaluation, which is faster, produces tighter enclosures and
+  needs the slower exact evaluation less often
+  (`#577 <https://github.com/bluescarni/heyoka/pull/577>`__).
+- Performance improvements for the fast exclusion check used in event detection
+  (`#577 <https://github.com/bluescarni/heyoka/pull/577>`__).
 - heyoka now requires mp++ version 3
   (`#576 <https://github.com/bluescarni/heyoka/pull/576>`__).
 - heyoka now requires fmt >= 11

@@ -19,7 +19,6 @@
 #include <fmt/format.h>
 
 #include <boost/predef/architecture/x86/64.h>
-#include <boost/scope/scope_exit.hpp>
 
 #include <llvm/ADT/FloatingPointMode.h>
 #include <llvm/Config/llvm-config.h>
@@ -482,10 +481,12 @@ struct llvm_ival_guard::impl {
     // Helper to compute the maximum of a and b, where the type of a and b is assumed to be the value type of the
     // interval.
     //
-    // NOTE: for performance reasons, for float and double we use the maximumnum() LLVM intrinsic, which maps to
-    // hardware max instructions, and fall back to comparison + select for the other types (for which maximumnum() has
-    // worse code generation). Note that these two paths can give different results when NaN is involved or when a and b
-    // are zeros of opposite sign, thus callers must not rely on which result is returned in these cases.
+    // NOTE: for performance reasons, for float and double we use the maximumnum() LLVM intrinsic with the nnan and nsz
+    // fast-math flags, which allow it to map to a single hardware max instruction, and fall back to comparison + select
+    // for the other types (for which maximumnum() has worse code generation). Note that these two paths can give
+    // different results when NaN is involved or when a and b are zeros of opposite sign, thus callers must not rely on
+    // which result is returned in these cases. As a consequence of the nnan flag, the result is poison if a or b is
+    // NaN.
     //
     // NOTE: the only potential issue with maximumnum() is that apparently it currently does not have a constrained
     // counterpart, and this seemingly breaks the LLVM rule that "if any FP operation in a function is constrained then
@@ -509,6 +510,11 @@ struct llvm_ival_guard::impl {
         const auto *const fp_t = m_val_t->getScalarType();
 
         if (fp_t->isFloatTy() || fp_t->isDoubleTy()) {
+            // NOTE: enable nnan and nsz only for this operation (see the NOTE above).
+            const llvm::IRBuilderBase::FastMathFlagGuard fmfg(builder);
+            builder.getFastMathFlags().setNoNaNs();
+            builder.getFastMathFlags().setNoSignedZeros();
+
             return builder.CreateMaximumNum(a, b);
         }
 #endif
@@ -547,10 +553,7 @@ struct llvm_ival_guard::impl {
             // LCOV_EXCL_START
 
             // Temporarily disable the constrained flag and make sure it is restored on function exit.
-            const boost::scope::scope_exit constrained_guard(
-                [&builder, orig_constr = builder.getIsFPConstrained()] noexcept {
-                    builder.setIsFPConstrained(orig_constr);
-                });
+            const llvm::IRBuilderBase::FastMathFlagGuard fmfg(builder);
             builder.setIsFPConstrained(false);
 
             return llvm_fcmp_olt(m_state, a, b);
@@ -983,7 +986,9 @@ llvm::Value *llvm_ival_guard::ival_mul_nn_val_add(llvm::Value *const a, llvm::Va
 // infinite, if b is +inf then no bound of a may be zero, and c must be finite. Under these preconditions, no NaN can be
 // generated: the products cannot be inf*0, and, because c is finite, the sums cannot be inf-inf (a product of -inf,
 // which can occur if b is +inf, just yields -inf, which is then replaced by -c or c in the max). These preconditions
-// and the validity guarantee hold regardless of whether the multiply-adds are fused or decomposed.
+// and the validity guarantee hold regardless of whether the multiply-adds are fused or decomposed. If the preconditions
+// are violated, the components of the result may be poison: computing with them or storing them is fine, but any branch
+// condition derived from them must be frozen first.
 llvm::Value *llvm_ival_guard::ival_mul_zlb_add_val(llvm::Value *const a, llvm::Value *const b,
                                                    llvm::Value *const c) const
 {
@@ -1039,6 +1044,10 @@ llvm::Value *llvm_ival_guard::ival_mul_zlb_add_val(llvm::Value *const a, llvm::V
         // float/double, for which LLVM lowers constrained comparisons correctly, and a vector compare + select does not
         // produce a branch.
 #if LLVM_VERSION_MAJOR >= 22
+        // NOTE: enable nnan and nsz only for this operation (see impl::val_max()).
+        const llvm::IRBuilderBase::FastMathFlagGuard fmfg(bld);
+        bld.getFastMathFlags().setNoNaNs();
+        bld.getFastMathFlags().setNoSignedZeros();
         auto *const ret = bld.CreateMaximumNum(fma_res, c_vec);
 #else
         auto *const ret = bld.CreateSelect(llvm_fcmp_olt(s, fma_res, c_vec), c_vec, fma_res);

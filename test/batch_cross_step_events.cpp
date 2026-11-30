@@ -736,8 +736,15 @@ TEST_CASE("sign update exact nonzero")
     }
 }
 
-// Sign update in case of overflow: if the interval evaluation of the event function at the end of the step overflows,
-// the exact evaluation stores the correct sign. Lane 0 integrates forward in time, lane 1 backward.
+// Sign update near the overflow threshold: at the end of the step, the value of the event function is close to DBL_MAX,
+// and a term of its Taylor polynomial exceeds DBL_MAX. The stored sign must still be correct. Lane 0 integrates forward
+// in time, lane 1 backward.
+//
+// NOTE: with an FMA primitive, the interval evaluation computes 1e308 * 2 - 1e308 with a single rounding: nothing
+// overflows, and the enclosure is exactly the value of the event function. Without an FMA primitive, the product
+// 1e308 * 2 overflows, and one bound of the enclosure is infinite, but the other bound is finite and decides the sign.
+// In both cases, the sign is decided by the interval evaluation, without resorting to the exact evaluation (which is
+// tested by the "sign update exact zero" and "sign update exact nonzero" test cases).
 TEST_CASE("sign update overflow")
 {
     using ta_t = taylor_adaptive_batch<double>;
@@ -766,8 +773,8 @@ TEST_CASE("sign update overflow")
                            kw::cross_step = true)}};
 
         // First step: in lane 0, x(t) = -1 + t, in lane 1, x(t) = -1 - t. g triggers at t = 1 in lane 0 and at t = -1
-        // in lane 1. At the end of the step, g = 1e308 in both lanes, but the interval evaluation overflows
-        // (1e308 * 2 > DBL_MAX) and the sign is computed by the exact evaluation.
+        // in lane 1. At the end of the step, g = 1e308 in both lanes, while the term of degree 1 of its Taylor
+        // polynomials is 1e308 * 2, which exceeds DBL_MAX (see the NOTE at the top of the test case).
         //
         // NOTE: the Taylor polynomials of g differ in the two lanes, and each one has a negative value at the end of
         // the step of the other lane. Thus, using the coefficients of the wrong lane in the sign update would produce

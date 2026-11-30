@@ -8,7 +8,6 @@
 
 #include <heyoka/config.hpp>
 
-#include <cfenv>
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
@@ -19,14 +18,6 @@
 #include <type_traits>
 #include <vector>
 
-#include <boost/predef/architecture.h>
-
-#if BOOST_ARCH_X86_64
-
-#include <xmmintrin.h>
-
-#endif
-
 #if defined(HEYOKA_HAVE_REAL128)
 
 #include <mp++/real128.hpp>
@@ -35,31 +26,29 @@
 
 #include <mp++/real.hpp>
 
-#include <heyoka/detail/event_detection.hpp>
 #include <heyoka/detail/llvm_helpers.hpp>
-#include <heyoka/detail/type_traits.hpp>
+#include <heyoka/detail/poly_ival.hpp>
 #include <heyoka/kw.hpp>
 #include <heyoka/llvm_state.hpp>
 
 #include "catch.hpp"
 #include "test_utils.hpp"
 
-// Tests for llvm_ed_add_fex_check().
+// Tests for llvm_add_poly_root_exclusion_check().
 //
-// llvm_ed_add_fex_check() computes an interval [lo, hi] enclosing the values of a polynomial over the time range [0, h]
-// (or [h, 0] if h < 0). The tests check that [lo, hi] contains the exact enclosure, i.e., the interval computed by the
-// textbook interval Horner scheme in exact arithmetic.
+// llvm_add_poly_root_exclusion_check() computes an interval [lo, hi] enclosing the values of a polynomial over the
+// range [0, h] (or [h, 0] if h < 0). The tests check that [lo, hi] contains the exact enclosure, i.e., the interval
+// computed by the textbook interval Horner scheme in exact arithmetic.
 //
-// The test cases are random polynomials and timesteps. Their exact enclosures were computed offline with rational
+// The test cases are random polynomials and values of h. Their exact enclosures were computed offline with rational
 // arithmetic, and they are stored rounded outward (the lower bound down, the upper bound up). An implementation which
 // does not round all operations up fails a large fraction of the test cases.
 
 using namespace heyoka;
 using namespace heyoka_test;
 
-// The floating-point types tested.
-// A test case: the timestep h, the polynomial coefficients cf (from degree 0 upwards), and the bounds of the exact
-// enclosure rounded outward. All values are hexadecimal floating-point strings, exactly representable in the
+// A test case: the range endpoint h, the polynomial coefficients cf (from degree 0 upwards), and the bounds of the
+// exact enclosure rounded outward. All values are hexadecimal floating-point strings, exactly representable in the
 // floating-point type.
 struct test_case {
     const char *h;
@@ -888,7 +877,7 @@ using fex_check_t = void (*)(const T *, const T *, std::uint32_t *, T *);
 template <typename T>
 fex_check_t<T> add_fex_check(llvm_state &s, std::uint32_t n, std::uint32_t batch_size)
 {
-    detail::llvm_ed_add_fex_check(s, "fex_check", detail::to_internal_llvm_type<T>(s), n, batch_size);
+    detail::llvm_add_poly_root_exclusion_check(s, "fex_check", detail::to_internal_llvm_type<T>(s), n, batch_size);
 
     s.compile();
 
@@ -959,8 +948,8 @@ TEST_CASE("batch")
                     std::vector<fp_t> cf((n + 1u) * batch_size), h(batch_size), enc(2u * batch_size);
                     std::vector<std::uint32_t> out(batch_size);
 
-                    // Batch lane j gets the test case with index (start + j) % n_test_cases. Forward and backward test
-                    // cases alternate, hence each batch mixes the two integration directions.
+                    // Batch lane j gets the test case with index (start + j) % n_test_cases. Test cases with h > 0 and
+                    // h < 0 alternate, hence each batch mixes the two signs of h.
                     for (std::size_t start = 0; start < n_test_cases; ++start) {
                         for (std::uint32_t j = 0; j < batch_size; ++j) {
                             const auto &tc = cur_test_cases[(start + j) % n_test_cases];
@@ -984,87 +973,6 @@ TEST_CASE("batch")
             }
         }
     });
-}
-
-#if BOOST_ARCH_X86_64
-
-// The types for which the fast exclusion check operates only on the MXCSR register (i.e., the types which are mapped to
-// the LLVM float/double types, see llvm_set_rounding_up()).
-template <typename T>
-constexpr bool uses_mxcsr = detail::is_ieee754_binary32<T> || detail::is_ieee754_binary64<T>;
-
-// Mask of the rounding control field (bits 13 and 14) in the MXCSR register.
-constexpr unsigned mxcsr_rc_mask = 0x6000;
-
-// Mask of all the bits of the MXCSR register except the rounding control field.
-constexpr unsigned mxcsr_non_rc_mask = 0xFFFF9FFF;
-
-// Values of the rounding control field for rounding up and down.
-constexpr unsigned mxcsr_rc_up = 0x4000;
-constexpr unsigned mxcsr_rc_down = 0x2000;
-
-#endif
-
-// Fetch the rounding mode for the floating-point type T in the same way as the fast exclusion check does (see
-// llvm_set_rounding_up()): on x86-64 with float/double, the rounding control field of the MXCSR register, otherwise the
-// value returned by std::fegetround().
-template <typename T>
-int get_rounding()
-{
-#if BOOST_ARCH_X86_64
-    if constexpr (uses_mxcsr<T>) {
-        return static_cast<int>(_mm_getcsr() & mxcsr_rc_mask);
-    } else {
-        return std::fegetround();
-    }
-#else
-    return std::fegetround();
-#endif
-}
-
-// Restore the rounding mode r returned by get_rounding() for the floating-point type T.
-template <typename T>
-void restore_rounding(int r)
-{
-#if BOOST_ARCH_X86_64
-    if constexpr (uses_mxcsr<T>) {
-        _mm_setcsr((_mm_getcsr() & mxcsr_non_rc_mask) | static_cast<unsigned>(r));
-    } else {
-        REQUIRE(std::fesetround(r) == 0);
-    }
-#else
-    REQUIRE(std::fesetround(r) == 0);
-#endif
-}
-
-// Set the rounding mode for the floating-point type T to rounding up, in the same way as get_rounding().
-template <typename T>
-void set_rounding_up()
-{
-#if BOOST_ARCH_X86_64
-    if constexpr (uses_mxcsr<T>) {
-        _mm_setcsr((_mm_getcsr() & mxcsr_non_rc_mask) | mxcsr_rc_up);
-    } else {
-        REQUIRE(std::fesetround(FE_UPWARD) == 0);
-    }
-#else
-    REQUIRE(std::fesetround(FE_UPWARD) == 0);
-#endif
-}
-
-// Set the rounding mode for the floating-point type T to rounding down, in the same way as get_rounding().
-template <typename T>
-void set_rounding_down()
-{
-#if BOOST_ARCH_X86_64
-    if constexpr (uses_mxcsr<T>) {
-        _mm_setcsr((_mm_getcsr() & mxcsr_non_rc_mask) | mxcsr_rc_down);
-    } else {
-        REQUIRE(std::fesetround(FE_DOWNWARD) == 0);
-    }
-#else
-    REQUIRE(std::fesetround(FE_DOWNWARD) == 0);
-#endif
 }
 
 TEST_CASE("caller rounding mode")
@@ -1151,7 +1059,8 @@ TEST_CASE("real")
 
                 // NOTE: the function operates on mppp::real values with precision prec. All the mppp::real objects
                 // passed to it (inputs and outputs) must have this precision.
-                detail::llvm_ed_add_fex_check(s, "fex_check", detail::internal_llvm_type_like(s, fp_t{0, prec}), n, 1);
+                detail::llvm_add_poly_root_exclusion_check(s, "fex_check",
+                                                           detail::internal_llvm_type_like(s, fp_t{0, prec}), n, 1);
 
                 s.compile();
 

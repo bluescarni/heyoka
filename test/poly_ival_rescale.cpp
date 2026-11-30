@@ -35,17 +35,17 @@
 
 #include <mp++/real.hpp>
 
-#include <heyoka/detail/event_detection.hpp>
 #include <heyoka/detail/llvm_helpers.hpp>
+#include <heyoka/detail/poly_ival.hpp>
 #include <heyoka/kw.hpp>
 #include <heyoka/llvm_state.hpp>
 
 #include "catch.hpp"
 #include "test_utils.hpp"
 
-// Tests for llvm_ed_ival_poly_rescale().
+// Tests for llvm_poly_ival_rescale().
 //
-// llvm_ed_ival_poly_rescale() computes intervals enclosing the coefficients c_i * h**i of p(h*x), where p(x) is a
+// llvm_poly_ival_rescale() computes intervals enclosing the coefficients c_i * h**i of p(h*x), where p(x) is a
 // polynomial with coefficients c_i. The tests check that the computed intervals contain the exact coefficients,
 // computed with rationals, and that the output components are never NaN or -inf, and +inf only in case of overflow.
 
@@ -54,7 +54,6 @@ using namespace heyoka_test;
 
 using rat = boost::multiprecision::cpp_rational;
 
-// The floating-point types tested.
 // The polynomial degrees tested.
 const std::vector<std::uint32_t> degrees = {0, 1, 2, 3, 4, 7, 10, 20, 40};
 
@@ -64,9 +63,9 @@ const std::vector<std::uint32_t> degrees = {0, 1, 2, 3, 4, 7, 10, 20, 40};
 template <typename T>
 using rescale_t = void (*)(T *, const T *, const T *);
 
-// Add to s a function computing the rescaling of a polynomial of degree n via llvm_ed_ival_poly_rescale(), compile s
-// and return a pointer to the function. fp_t is the scalar LLVM type used in the computation, and T is the
-// corresponding C++ type.
+// Add to s a function computing the rescaling of a polynomial of degree n via llvm_poly_ival_rescale(), compile s and
+// return a pointer to the function. fp_t is the scalar LLVM type used in the computation, and T is the corresponding
+// C++ type.
 template <typename T>
 rescale_t<T> add_rescale(llvm_state &s, llvm::Type *fp_t, std::uint32_t n)
 {
@@ -95,7 +94,7 @@ rescale_t<T> add_rescale(llvm_state &s, llvm::Type *fp_t, std::uint32_t n)
 
         auto *const h = detail::ext_load_vector_from_memory(s, fp_t, h_ptr, 1);
 
-        const auto ret = detail::llvm_ed_ival_poly_rescale(ivg, cfs, h);
+        const auto ret = detail::llvm_poly_ival_rescale(ivg, cfs, h);
 
         // Store the output intervals in the split layout.
         for (std::uint32_t i = 0; i <= n; ++i) {

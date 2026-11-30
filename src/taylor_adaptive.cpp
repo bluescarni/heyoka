@@ -38,21 +38,21 @@
 
 #endif
 
-#include <mp++/rational.hpp>
 #include <mp++/real.hpp>
 
 #include <heyoka/continuous_output.hpp>
 #include <heyoka/detail/aligned_vector.hpp>
 #include <heyoka/detail/dfloat.hpp>
 #include <heyoka/detail/ed_data.hpp>
-#include <heyoka/detail/event_detection.hpp>
 #include <heyoka/detail/llvm_helpers.hpp>
 #include <heyoka/detail/logging_impl.hpp>
 #include <heyoka/detail/num_utils.hpp>
+#include <heyoka/detail/poly_ival.hpp>
 #include <heyoka/detail/safe_integer.hpp>
 #include <heyoka/detail/ta_jit_data.hpp>
 #include <heyoka/detail/taylor_adaptive_i_data.hpp>
 #include <heyoka/detail/taylor_common.hpp>
+#include <heyoka/detail/taylor_deduce_cooldown.hpp>
 #include <heyoka/detail/visibility.hpp>
 #include <heyoka/detail/vsys_data.hpp>
 #include <heyoka/expression.hpp>
@@ -904,29 +904,25 @@ void taylor_adaptive_update_ev_signs_end_step(const T &h, auto &edd, const auto 
 
         // As a last resort, we rigorously evaluate the Taylor series at the end of the step.
         //
-        // First, we try with interval arithmetic.
+        // First, we try with the JITted rigorous poly eval enclosure.
         //
-        // NOTE: we can replace ed_poly_eval_sign_ival() with a JIT-compiled implementation for performance, if
-        // necessary.
-        if (const auto sign_end_ival = ed_poly_eval_sign_ival(cfs_span, h)) {
-            assert(*sign_end_ival == 1 || *sign_end_ival == -1);
-            ev_signs_end_step[idx] = static_cast<event_sign_end_step>(*sign_end_ival);
+        // Compute the enclosure.
+        T enc[] = {num_zero_like(h), num_zero_like(h)};
+        edd.m_jit_data->m_eval_enclosure(cfs_span.data(), &h, enc);
+
+        // Check the sign of the enclosure.
+        if (enc[0] > 0) {
+            ev_signs_end_step[idx] = positive;
+            continue;
+        }
+        if (enc[1] < 0) {
+            ev_signs_end_step[idx] = negative;
             continue;
         }
 
         // Interval arithmetic could not determine the sign: evaluate the Taylor series exactly in rational arithmetic.
-        //
-        // NOTE: the conversion of a finite floating-point value to a rational is exact. The conversions must be
-        // explicit, because mixed operations between rationals and floating-point values produce floating-point
-        // results.
-        using rat_t = mppp::rational<1>;
-        const auto h_rat = static_cast<rat_t>(h);
-        auto acc = static_cast<rat_t>(cfs_span.back());
-        for (auto i = cfs_span.size() - 1u; i > 0u; --i) {
-            acc *= h_rat;
-            acc += static_cast<rat_t>(cfs_span[i - 1u]);
-        }
-        ev_signs_end_step[idx] = static_cast<event_sign_end_step>(mppp::sgn(acc));
+        ev_signs_end_step[idx]
+            = static_cast<event_sign_end_step>(poly_exact_sign(cfs_span.data(), cfs_span.size() - 1u, h, 1));
     }
 }
 
