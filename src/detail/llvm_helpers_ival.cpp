@@ -938,6 +938,139 @@ llvm::Value *llvm_ival_guard::ival_mul_nn_val_add(llvm::Value *const a, llvm::Va
     }
 }
 
+// Compute a*b + c, where a is an interval, b is a non-negative interval and c is an interval.
+//
+// The standard interval arithmetic formulae for the multiplication and for the sum of two intervals are:
+//
+// [lo, hi] * [b_lo, b_hi] = [min(lo*b_lo, lo*b_hi, hi*b_lo, hi*b_hi), max(lo*b_lo, lo*b_hi, hi*b_lo, hi*b_hi)],
+// [x_lo, x_hi] + [c_lo, c_hi] = [x_lo + c_lo, x_hi + c_hi].
+//
+// Because lo<=hi and 0<=b_lo<=b_hi, the lower bound of the product is always attained by lo and the upper bound by hi,
+// and the first formula simplifies to [min(lo*b_lo, lo*b_hi), max(hi*b_lo, hi*b_hi)]. The signs of lo and hi determine
+// which bound of b attains the minimum and the maximum:
+//
+// - min(lo*b_lo, lo*b_hi) = lo*b_lo if lo>=0, lo*b_hi otherwise,
+// - max(hi*b_lo, hi*b_hi) = hi*b_hi if hi>=0, hi*b_lo otherwise.
+//
+// Combining the two formulae, we obtain:
+//
+// [lo, hi] * [b_lo, b_hi] + [c_lo, c_hi] = [lo*(lo>=0 ? b_lo : b_hi) + c_lo, hi*(hi>=0 ? b_hi : b_lo) + c_hi].
+//
+// That is, each bound of the result is a multiply-add of the corresponding bounds of a and c by one of the bounds of b.
+// In floating-point arithmetic, the lower bound must be rounded down and the upper bound must be rounded up, so that
+// the computed result encloses the exact one.
+//
+// Because in our internal representation we are carrying around mlo=-lo, instead of lo, the lower bound of the result
+// becomes:
+//
+// -(lo*(lo>=0 ? b_lo : b_hi) + c_lo) = mlo*(mlo<=0 ? b_lo : b_hi) + c_mlo,
+//
+// and rounding the lower bound down is equivalent to rounding its negation up. If mlo or hi are zero, the choice of the
+// bound of b is irrelevant (the product is zero in any case). Hence, we can use the same selection criterion for both
+// bounds, and the final result is:
+//
+// (mlo*(mlo<0 ? b_lo : b_hi) + c_mlo, hi*(hi<0 ? b_lo : b_hi) + c_hi),
+//
+// where both multiply-adds are performed while rounding up. In other words, in the lo-negated representation this
+// operation is a single component-wise multiply-add of (mlo, hi) and (c_mlo, c_hi), in which the multiplier of each
+// component is selected between b_lo (if the component is negative) and b_hi (otherwise).
+//
+// Note that b too is stored in the lo-negated format, i.e., as (-b_lo, b_hi). Thus, b_lo has to be recovered by
+// negating the first component of b, which is an exact operation.
+//
+// If an FMA primitive is available, each multiply-add is computed with a single rounding (see impl::val_fma_up()).
+// Otherwise, each multiply-add is decomposed into a multiplication followed by an addition, and two roundings are
+// performed.
+//
+// In order to guarantee that the interval returned by this function is valid, the preconditions are that b is a
+// non-negative interval with finite bounds and that, if b_hi is zero, no bound of a is infinite. Under these
+// preconditions, no NaN can be generated. In the lo-negated representation, the infinite components of a valid interval
+// are always +inf, thus they are always multiplied by b_hi (which is nonzero), never by b_lo (which may be zero), and
+// the products cannot be inf*0. Moreover, neither the products nor the components of c can be -inf, thus the sums
+// cannot be inf-inf. These preconditions and the validity guarantee hold regardless of whether the multiply-adds are
+// fused or decomposed.
+llvm::Value *llvm_ival_guard::ival_mul_nn_ival_add(llvm::Value *const a, llvm::Value *const b,
+                                                   llvm::Value *const c) const
+{
+    assert(a != nullptr);
+    assert(a->getType() == m_impl->m_ival_t);
+    assert(b != nullptr);
+    assert(b->getType() == m_impl->m_ival_t);
+    assert(c != nullptr);
+    assert(c->getType() == m_impl->m_ival_t);
+
+    auto &s = m_impl->m_state;
+    auto &bld = s.builder();
+
+    if (auto *const ival_t = m_impl->m_ival_t; ival_t->isVectorTy()) {
+        // NOTE: in this branch we use direct calls to llvm_fneg() and llvm_fcmp_olt() on size-2 vectors. We cannot use
+        // this class' primitives for this, as they require different types. Both are ok here: the former has no
+        // constrained counterpart, the latter will produce a constrained comparison in portable mode, a normal
+        // comparison in AVX512 mode. Either way, these operations are not affected by the rounding mode.
+
+        // Create the size-2 vectors (b_lo, b_lo) and (b_hi, b_hi).
+        auto *const b_lo_vec = llvm_fneg(s, bld.CreateShuffleVector(b, {0, 0}));
+        auto *const b_hi_vec = bld.CreateShuffleVector(b, {1, 1});
+
+        // Generate a size-2 vector zero.
+        auto *const zero_vec = llvm_constantfp(s, ival_t, 0.);
+
+        // Select the bounds of b depending on the signs of the components of a.
+        //
+        // NOTE: a vector select does not produce branches.
+        auto *const b_sel = bld.CreateSelect(llvm_fcmp_olt(s, a, zero_vec), b_lo_vec, b_hi_vec);
+
+        // Compute the multiply-adds with a single rounding-up size-2 vector FMA, if possible.
+        llvm::Value *fma_res = nullptr;
+        // LCOV_EXCL_START
+        if (m_impl->m_mode == ival_mode::avx512) {
+            // Widen to full 512-bit vectors.
+            auto *const aw = avx512_widen_vec2(s, a);
+            auto *const bw = avx512_widen_vec2(s, b_sel);
+            auto *const cw = avx512_widen_vec2(s, c);
+
+            // 512-bit FMA with static rounding up: avx512_fma_up() already handles 512-bit vectors.
+            auto *const rw = avx512_fma_up(s, aw, bw, cw);
+
+            // Narrow back to the first two lanes.
+            fma_res = avx512_shrink_to_vec2(s, rw);
+        } else {
+            // NOTE: if we get here, we must be in portable mode. The rounding has been set to up by the guard and the
+            // builder is set up to emit constrained operations, hence we can just apply the FMA to the vectors
+            // component-wise.
+            assert(m_impl->m_mode == ival_mode::portable);
+            fma_res = llvm_constrained_fma(s, a, b_sel, c);
+        }
+        // LCOV_EXCL_STOP
+
+        return fma_res;
+    } else {
+        assert(ival_t->isStructTy());
+
+        // Extract the components of a, b and c.
+        const auto [a_mlo, a_hi] = ival_extract(a);
+        const auto [b_mlo, b_hi] = ival_extract(b);
+        const auto [c_mlo, c_hi] = ival_extract(c);
+
+        // Compute b_lo.
+        auto *const b_lo = val_neg(b_mlo);
+
+        // Generate the zero constant.
+        auto *const zero = llvm_constantfp(s, m_impl->m_val_t, 0.);
+
+        // Select the bounds of b depending on the signs of the components of a.
+        auto *const b_sel_mlo = bld.CreateSelect(val_lt(a_mlo, zero), b_lo, b_hi);
+        auto *const b_sel_hi = bld.CreateSelect(val_lt(a_hi, zero), b_lo, b_hi);
+
+        // Compute the multiply-adds.
+        auto *const ret_mlo = m_impl->val_fma_up(a_mlo, b_sel_mlo, c_mlo);
+        auto *const ret_hi = m_impl->val_fma_up(a_hi, b_sel_hi, c_hi);
+
+        // Construct and return the result.
+        return ival_construct(ret_mlo, ret_hi);
+    }
+}
+
 // Compute a*[0, b] + c, where a is an interval, b is a non-negative value and c is a finite value.
 //
 // The standard interval arithmetic formulae for the multiplication of two intervals and for the sum of an interval and

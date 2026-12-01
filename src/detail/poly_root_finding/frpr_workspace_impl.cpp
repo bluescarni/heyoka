@@ -293,6 +293,7 @@ void frpr_workspace_jit_data<T>::load(boost::archive::binary_iarchive &ar, unsig
     m_bernstein_func_3n = reinterpret_cast<bernstein_func_3n_t>(m_state.jit_lookup("bernstein_3n"));
     m_decasteljau_func_3n = reinterpret_cast<decasteljau_func_3n_t>(m_state.jit_lookup("decasteljau_3n"));
     m_root_finder_func = reinterpret_cast<root_finder_func_t>(m_state.jit_lookup("root_finder"));
+    m_deriv_enclosure_func = reinterpret_cast<deriv_enclosure_func_t>(m_state.jit_lookup("deriv_enclosure"));
 }
 
 template <typename T>
@@ -442,6 +443,8 @@ frpr_workspace_impl<T>::frpr_workspace_impl(const long long prec, const std::uin
 
     irr_add_poly_root_finder("root_finder", m_jit_data->m_state, fp_t, m_degree);
 
+    llvm_add_poly_deriv_enclosure(m_jit_data->m_state, "deriv_enclosure", fp_t, m_degree);
+
     // Compile and fetch the pointers.
     m_jit_data->m_state.compile();
 
@@ -457,6 +460,9 @@ frpr_workspace_impl<T>::frpr_workspace_impl(const long long prec, const std::uin
 
     m_jit_data->m_root_finder_func = reinterpret_cast<frpr_workspace_jit_data<T>::root_finder_func_t>(
         m_jit_data->m_state.jit_lookup("root_finder"));
+
+    m_jit_data->m_deriv_enclosure_func = reinterpret_cast<frpr_workspace_jit_data<T>::deriv_enclosure_func_t>(
+        m_jit_data->m_state.jit_lookup("deriv_enclosure"));
 }
 
 // Copy constructor.

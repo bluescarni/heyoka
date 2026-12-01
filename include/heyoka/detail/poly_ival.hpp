@@ -60,6 +60,11 @@ llvm_poly_ival_de_casteljau_half(const llvm_ival_guard &, const std::vector<llvm
 HEYOKA_DLL_PUBLIC llvm::Function *llvm_add_poly_eval_enclosure(llvm_state &, const std::string &, llvm::Type *,
                                                                std::uint32_t, std::uint32_t);
 
+// Helper to add a function to evaluate the derivative of a polynomial with interval coefficients over an interval,
+// producing a rigorous enclosure for the result.
+HEYOKA_DLL_PUBLIC llvm::Function *llvm_add_poly_deriv_enclosure(llvm_state &, const std::string &, llvm::Type *,
+                                                                std::uint32_t);
+
 // Helper to evaluate the sign of a polynomial at a point using exact rational arithmetic.
 template <typename T>
 [[nodiscard]] int poly_exact_sign(const T *, std::size_t, const T &, std::size_t);

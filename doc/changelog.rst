@@ -7,6 +7,9 @@ Changelog
 Changes
 ~~~~~~~
 
+- The direction of events whose trigger times cannot be fully resolved at the working precision is now determined
+  rigorously in more cases
+  (`#578 <https://github.com/bluescarni/heyoka/pull/578>`__).
 - In cross-step event detection, the signs of the event functions at the end of an integration step are now
   determined via a JIT-compiled interval arithmetic evaluation, which is faster, produces tighter enclosures and
   needs the slower exact evaluation less often

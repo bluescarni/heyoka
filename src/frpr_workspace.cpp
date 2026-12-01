@@ -10,7 +10,10 @@
 
 #include <cstdint>
 #include <memory>
+#include <stdexcept>
 #include <utility>
+
+#include <fmt/format.h>
 
 #if defined(HEYOKA_HAVE_REAL128)
 
@@ -35,8 +38,15 @@ void frpr_workspace<T>::save(boost::archive::binary_oarchive &ar, unsigned) cons
 }
 
 template <typename T>
-void frpr_workspace<T>::load(boost::archive::binary_iarchive &ar, unsigned)
+void frpr_workspace<T>::load(boost::archive::binary_iarchive &ar, const unsigned version)
 {
+    if (version < static_cast<unsigned>(boost::serialization::version<frpr_workspace<T>>::type::value)) [[unlikely]] {
+        // LCOV_EXCL_START
+        throw std::invalid_argument(
+            fmt::format("Unable to load an frpr_workspace: the archive version ({}) is too old", version));
+        // LCOV_EXCL_STOP
+    }
+
     // Save the current impl for exception safety.
     auto old = std::move(m_impl);
 

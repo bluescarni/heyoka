@@ -51,7 +51,8 @@ HEYOKA_BEGIN_NAMESPACE
 // happen, e.g., for roots of high multiplicity), a std::runtime_error is thrown.
 //
 // Each reported root value is a point where p is zero within rounding error, but its distance from the exact root is
-// not certified. Reports that may be false positives always have an empty dir.
+// not certified. A non-empty dir is certified only in the sense that, if the reported root exists, it has that
+// direction: it does not rule out a false positive.
 //
 // lb is a non-negative value in the same units as h. Roots in the following ranges are not reported:
 //
@@ -412,7 +413,20 @@ void find_real_poly_roots(std::vector<real_poly_root<T>> &ret, frpr_workspace<T>
             // If rounding places the midpoint outside the range, report the root at cur_lo.
             candidate = cur_lo;
         }
-        add_root(std::move(candidate), std::nullopt);
+
+        // Try to see if we can settle the root direction by rigorously evaluating the derivative of the polynomial in
+        // the interval [cur_lo, *eff_hi].
+        std::array enc = {zero, zero};
+        const std::array bounds = {cur_lo, *eff_hi};
+        ws.m_impl->m_jit_data->m_deriv_enclosure_func(rescaled_poly_data, bounds.data(), enc.data());
+
+        if (enc[0] > 0) {
+            add_root(std::move(candidate), 1);
+        } else if (enc[1] < 0) {
+            add_root(std::move(candidate), -1);
+        } else {
+            add_root(std::move(candidate), std::nullopt);
+        }
     }
 }
 
