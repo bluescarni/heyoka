@@ -38,10 +38,10 @@ class HEYOKA_DLL_PUBLIC var_ode_sys
     friend struct detail::vsys_data;
 
     template <supported_fp_type>
-    friend class HEYOKA_DLL_PUBLIC_INLINE_CLASS taylor_adaptive;
+    friend class taylor_adaptive;
 
     template <supported_batch_fp_type>
-    friend class HEYOKA_DLL_PUBLIC_INLINE_CLASS taylor_adaptive_batch;
+    friend class taylor_adaptive_batch;
 
     struct impl;
     std::shared_ptr<const impl> m_impl;
