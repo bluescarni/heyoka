@@ -32,9 +32,9 @@ namespace detail
 // Type-related helpers.
 HEYOKA_DLL_PUBLIC llvm::Type *to_external_llvm_type_impl(llvm::LLVMContext &, const std::type_info &, bool);
 template <typename T>
-HEYOKA_DLL_PUBLIC llvm::Type *to_internal_llvm_type(llvm_state &, long long = 0);
+llvm::Type *to_internal_llvm_type(llvm_state &, long long = 0);
 template <typename T>
-HEYOKA_DLL_PUBLIC llvm::Type *internal_llvm_type_like(llvm_state &, const T &);
+llvm::Type *internal_llvm_type_like(llvm_state &, const T &);
 HEYOKA_DLL_PUBLIC llvm::Type *make_external_llvm_type(llvm::Type *);
 HEYOKA_DLL_PUBLIC llvm::Type *make_vector_type(llvm::Type *, std::uint32_t);
 HEYOKA_DLL_PUBLIC std::string llvm_mangle_type(llvm::Type *);
