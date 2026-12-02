@@ -366,7 +366,7 @@ struct taylor_adaptive_i_data;
 template <supported_fp_type T>
 class HEYOKA_DLL_PUBLIC_INLINE_CLASS taylor_adaptive : public detail::taylor_adaptive_base<T, taylor_adaptive<T>>
 {
-    friend class HEYOKA_DLL_PUBLIC_INLINE_CLASS detail::taylor_adaptive_base<T, taylor_adaptive<T>>;
+    friend class detail::taylor_adaptive_base<T, taylor_adaptive<T>>;
     friend struct detail::taylor_adaptive_i_data<T>;
     using base_t = detail::taylor_adaptive_base<T, taylor_adaptive<T>>;
 

@@ -30,7 +30,7 @@ std::ostream &operator<<(std::ostream &, const continuous_output<T> &);
 template <supported_fp_type T>
 class HEYOKA_DLL_PUBLIC_INLINE_CLASS continuous_output
 {
-    friend class HEYOKA_DLL_PUBLIC_INLINE_CLASS taylor_adaptive<T>;
+    friend class taylor_adaptive<T>;
     friend std::ostream &operator<< <T>(std::ostream &, const continuous_output<T> &);
 
     llvm_state m_llvm_state;
@@ -76,7 +76,7 @@ std::ostream &operator<<(std::ostream &, const continuous_output_batch<T> &);
 template <supported_batch_fp_type T>
 class HEYOKA_DLL_PUBLIC_INLINE_CLASS continuous_output_batch
 {
-    friend class HEYOKA_DLL_PUBLIC_INLINE_CLASS taylor_adaptive_batch<T>;
+    friend class taylor_adaptive_batch<T>;
     friend std::ostream &operator<< <T>(std::ostream &, const continuous_output_batch<T> &);
 
     std::uint32_t m_batch_size = 0;

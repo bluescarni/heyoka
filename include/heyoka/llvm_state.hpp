@@ -119,7 +119,7 @@ class HEYOKA_DLL_PUBLIC llvm_state
 {
     friend HEYOKA_DLL_PUBLIC std::ostream &operator<<(std::ostream &, const llvm_state &);
     friend HEYOKA_DLL_PUBLIC std::ostream &operator<<(std::ostream &, const llvm_multi_state &);
-    friend class HEYOKA_DLL_PUBLIC llvm_multi_state;
+    friend class llvm_multi_state;
 
     struct jit;
 
