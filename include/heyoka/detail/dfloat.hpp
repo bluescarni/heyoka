@@ -26,8 +26,7 @@ HEYOKA_BEGIN_NAMESPACE
 namespace detail
 {
 
-// A minimal class for double-length float arithmetic.
-// F can be any floating-point type supported by heyoka.
+// A minimal class for double-length float arithmetic. F can be any floating-point type supported by heyoka.
 template <typename F>
 struct dfloat {
     F hi, lo;
@@ -88,7 +87,7 @@ private:
 };
 
 template <typename F>
-inline bool isfinite(const dfloat<F> &x)
+bool isfinite(const dfloat<F> &x)
 {
     using std::isfinite;
 
@@ -101,7 +100,7 @@ inline bool isfinite(const dfloat<F> &x)
 //
 // https://www.researchgate.net/publication/228568591_Error-free_transformations_in_real_and_complex_floating_point_arithmetic
 template <typename F>
-inline std::pair<F, F> eft_add_dekker(const F &a, const F &b)
+std::pair<F, F> eft_add_dekker(const F &a, const F &b)
 {
     // NOTE: in general we do not want x/y to be const, so that they can effectively be moved.
     //
@@ -119,7 +118,7 @@ inline std::pair<F, F> eft_add_dekker(const F &a, const F &b)
 //
 // https://www.researchgate.net/publication/228568591_Error-free_transformations_in_real_and_complex_floating_point_arithmetic
 template <typename F>
-inline std::pair<F, F> eft_add_knuth(const F &a, const F &b)
+std::pair<F, F> eft_add_knuth(const F &a, const F &b)
 {
     // NOTE: in general we do not want x/y to be const, so that they can effectively be moved.
     //
@@ -133,11 +132,13 @@ inline std::pair<F, F> eft_add_knuth(const F &a, const F &b)
 }
 
 // Normalise a double-length float.
+//
 // Taken from:
 // https://github.com/fhajji/ntl/blob/6918e6b80336cee34f2131fcf71a58c72b931174/src/quad_float.cpp#L125
+//
 // NOTE: this is based on the error-free trasformation requiring abs(x.hi) >= abs(x.lo).
 template <typename F>
-inline dfloat<F> normalise(const dfloat<F> &x)
+dfloat<F> normalise(const dfloat<F> &x)
 {
     // LCOV_EXCL_START
 #if !defined(NDEBUG)
@@ -154,9 +155,23 @@ inline dfloat<F> normalise(const dfloat<F> &x)
     return dfloat<F>(std::move(u), std::move(v));
 }
 
-// NOTE: taken with minimal adaptations from NTL.
+// Addition.
+//
+// This is taken with minimal adaptations from NTL. It is the AccurateDWPlusDW algorithm, which is analysed in:
+//
+// https://doi.org/10.1145/3121432
+//
+// Barring overflow and underflow, and with u denoting the unit roundoff, if a and b are normalised then:
+//
+// - the result is normalised and its relative error is less than 3*u**2 / (1 - 4*u). In particular, the sign of the
+//   result is always correct, and the result is zero only if a + b is exactly zero;
+// - the addition is **not** monotone: b > c does not imply a + b >= a + c, not even for the hi parts of the results.
+//   This can happen only if b and c are very close to each other (the difference being roughly less than
+//   6*u**2*|a + b|). Do not write code relying on the ordering of the results of double-length additions/subtractions;
+// - if either operand is a single-length value (i.e., its lo part is zero), then the addition is monotone with respect
+//   to both operands. This has been verified numerically (exhaustively, in very low precision), but not proven.
 template <typename F>
-inline dfloat<F> operator+(const dfloat<F> &a, const dfloat<F> &b)
+dfloat<F> operator+(const dfloat<F> &a, const dfloat<F> &b)
 {
     // NOTE: x_hi + y_hi is the exact result of a.hi + b.hi.
     // x_lo + y_lo  is the exact result of a.lo + b.lo.
@@ -164,13 +179,11 @@ inline dfloat<F> operator+(const dfloat<F> &a, const dfloat<F> &b)
     auto [x_lo, y_lo] = eft_add_knuth(a.lo, b.lo);
 
     // The plan is now to:
+    //
     // - add x_lo to y_hi, and normalise;
     // - add y_lo to v, and normalise again.
-    // NOTE: this is different from Dekker's algorithm, and I am not
-    // 100% sure why this works as Dekker's EFT has requirements on the
-    // magnitudes of the operands. However, this is essentially the
-    // original code from NTL and testing also indicates that
-    // this works.
+    //
+    // NOTE: see the paper above for why Dekker's EFT can be used here.
     auto [u, v] = eft_add_dekker(x_hi, y_hi + x_lo);
     std::tie(u, v) = eft_add_dekker(u, v + y_lo);
 
@@ -179,111 +192,111 @@ inline dfloat<F> operator+(const dfloat<F> &a, const dfloat<F> &b)
 
 // Subtraction.
 template <typename F>
-inline dfloat<F> operator-(const dfloat<F> &x, const dfloat<F> &y)
+dfloat<F> operator-(const dfloat<F> &x, const dfloat<F> &y)
 {
     return x + dfloat<F>(-y.hi, -y.lo);
 }
 
 // A few convenience overloads.
 template <typename F>
-inline dfloat<F> operator+(const dfloat<F> &x, const F &y)
+dfloat<F> operator+(const dfloat<F> &x, const F &y)
 {
     return x + dfloat<F>(y);
 }
 
 template <typename F>
-inline dfloat<F> &operator+=(dfloat<F> &x, const dfloat<F> &y)
+dfloat<F> &operator+=(dfloat<F> &x, const dfloat<F> &y)
 {
     return x = x + y;
 }
 
 template <typename F>
-inline dfloat<F> &operator+=(dfloat<F> &x, const F &y)
+dfloat<F> &operator+=(dfloat<F> &x, const F &y)
 {
     return x = x + dfloat<F>(y);
 }
 
 template <typename F>
-inline dfloat<F> operator-(const dfloat<F> &x, const F &y)
+dfloat<F> operator-(const dfloat<F> &x, const F &y)
 {
     return x - dfloat<F>(y);
 }
 
 template <typename F>
-inline dfloat<F> operator-(const F &x, const dfloat<F> &y)
+dfloat<F> operator-(const F &x, const dfloat<F> &y)
 {
     return dfloat<F>(x) - y;
 }
 
 // Comparisons.
 template <typename F>
-inline bool operator==(const dfloat<F> &x, const dfloat<F> &y)
+bool operator==(const dfloat<F> &x, const dfloat<F> &y)
 {
     return x.hi == y.hi && x.lo == y.lo;
 }
 
 template <typename F>
-inline bool operator==(const dfloat<F> &x, const F &y)
+bool operator==(const dfloat<F> &x, const F &y)
 {
     return x == dfloat<F>(y);
 }
 
 template <typename F>
-inline bool operator!=(const dfloat<F> &x, const dfloat<F> &y)
+bool operator!=(const dfloat<F> &x, const dfloat<F> &y)
 {
     return !(x == y);
 }
 
 template <typename F>
-inline bool operator<(const dfloat<F> &x, const dfloat<F> &y)
+bool operator<(const dfloat<F> &x, const dfloat<F> &y)
 {
     return (x.hi < y.hi) || (x.hi == y.hi && x.lo < y.lo);
 }
 
 template <typename F>
-inline bool operator<(const F &x, const dfloat<F> &y)
+bool operator<(const F &x, const dfloat<F> &y)
 {
     return dfloat<F>(x) < y;
 }
 
 template <typename F>
-inline bool operator>(const dfloat<F> &x, const dfloat<F> &y)
+bool operator>(const dfloat<F> &x, const dfloat<F> &y)
 {
     return (x.hi > y.hi) || (x.hi == y.hi && x.lo > y.lo);
 }
 
 template <typename F>
-inline bool operator>(const F &x, const dfloat<F> &y)
+bool operator>(const F &x, const dfloat<F> &y)
 {
     return dfloat<F>(x) > y;
 }
 
 template <typename F>
-inline bool operator<=(const dfloat<F> &x, const dfloat<F> &y)
+bool operator<=(const dfloat<F> &x, const dfloat<F> &y)
 {
     return (x.hi < y.hi) || (x.hi == y.hi && x.lo <= y.lo);
 }
 
 template <typename F>
-inline bool operator<=(const F &x, const dfloat<F> &y)
+bool operator<=(const F &x, const dfloat<F> &y)
 {
     return dfloat<F>(x) <= y;
 }
 
 template <typename F>
-inline bool operator>=(const dfloat<F> &x, const dfloat<F> &y)
+bool operator>=(const dfloat<F> &x, const dfloat<F> &y)
 {
     return (x.hi > y.hi) || (x.hi == y.hi && x.lo >= y.lo);
 }
 
 template <typename F>
-inline bool operator>=(const dfloat<F> &x, const F &y)
+bool operator>=(const dfloat<F> &x, const F &y)
 {
     return x >= dfloat<F>(y);
 }
 
 template <typename F>
-inline bool operator>=(const F &x, const dfloat<F> &y)
+bool operator>=(const F &x, const dfloat<F> &y)
 {
     return dfloat<F>(x) >= y;
 }
