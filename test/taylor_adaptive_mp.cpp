@@ -7,7 +7,9 @@
 // with this file, You can obtain one at http://mozilla.org/MPL/2.0/.
 
 #include <algorithm>
+#include <cmath>
 #include <initializer_list>
+#include <limits>
 #include <random>
 #include <sstream>
 #include <stdexcept>
@@ -736,22 +738,27 @@ TEST_CASE("propagate grid scalar")
 
             REQUIRE_THROWS_MATCHES(
                 ta.propagate_grid({fp_t(1., prec), fp_t(2., prec), fp_t(1., prec)}), std::invalid_argument,
-                Message("A non-monotonic time grid was passed to propagate_grid() in an adaptive Taylor integrator"));
+                Message("An invalid time grid was passed to propagate_grid() in an adaptive Taylor integrator: the "
+                        "grid is not monotonic"));
 
             REQUIRE_THROWS_MATCHES(
                 ta.propagate_grid({-fp_t(1., prec), -fp_t(2., prec), fp_t(1., prec)}), std::invalid_argument,
-                Message("A non-monotonic time grid was passed to propagate_grid() in an adaptive Taylor integrator"));
+                Message("An invalid time grid was passed to propagate_grid() in an adaptive Taylor integrator: the "
+                        "grid is not monotonic"));
 
             REQUIRE_THROWS_MATCHES(
                 ta.propagate_grid({fp_t(0., prec), fp_t(0., prec), fp_t(1., prec)}), std::invalid_argument,
-                Message("A non-monotonic time grid was passed to propagate_grid() in an adaptive Taylor integrator"));
+                Message("An invalid time grid was passed to propagate_grid() in an adaptive Taylor integrator: two "
+                        "consecutive grid values are too close to each other"));
             REQUIRE_THROWS_MATCHES(
                 ta.propagate_grid({fp_t(0., prec), fp_t(1., prec), fp_t(1., prec)}), std::invalid_argument,
-                Message("A non-monotonic time grid was passed to propagate_grid() in an adaptive Taylor integrator"));
+                Message("An invalid time grid was passed to propagate_grid() in an adaptive Taylor integrator: two "
+                        "consecutive grid values are too close to each other"));
             REQUIRE_THROWS_MATCHES(
                 ta.propagate_grid({fp_t(0., prec), fp_t(1., prec), fp_t(2., prec), fp_t(2., prec)}),
                 std::invalid_argument,
-                Message("A non-monotonic time grid was passed to propagate_grid() in an adaptive Taylor integrator"));
+                Message("An invalid time grid was passed to propagate_grid() in an adaptive Taylor integrator: two "
+                        "consecutive grid values are too close to each other"));
 
             // Set an infinity in the state.
             ta.get_state_data()[0] = fp_t(std::numeric_limits<double>::infinity(), prec);
@@ -1272,4 +1279,40 @@ TEST_CASE("pars handling")
         REQUIRE(ta.get_state() == std::vector<mppp::real>{0.0, 0.0, 1.0, 0.0, 0.0, 1.0});
         REQUIRE(std::ranges::all_of(ta.get_state(), [&](const auto &val) { return val.get_prec() == prec; }));
     }
+}
+
+// Regression test: propagate_grid() with two distinct grid points whose difference is not representable (MPFR has no
+// subnormal numbers, hence the difference underflows to zero). Such a grid used to result in a zero remaining time
+// despite having more than one point, which tripped an assertion in debug builds. Now the grid is rejected.
+TEST_CASE("propagate grid underflow")
+{
+    using fp_t = mppp::real;
+    using std::nextafter;
+
+    using Catch::Matchers::Message;
+
+    const auto prec = 64;
+
+    auto x = make_vars("x");
+
+    auto ta = taylor_adaptive<fp_t>{{prime(x) = 1_dbl}, {fp_t(0, prec)}, kw::prec = prec};
+
+    // m is the smallest positive value representable in MPFR, m2 the value immediately after it.
+    const auto inf = fp_t(std::numeric_limits<double>::infinity(), prec);
+    const auto m = nextafter(fp_t(0, prec), inf);
+    const auto m2 = nextafter(m, inf);
+    REQUIRE(m2 > m);
+    REQUIRE(m2 - m == 0);
+
+    ta.set_time(m);
+    REQUIRE_THROWS_MATCHES(ta.propagate_grid({m, m2}), std::invalid_argument,
+                           Message("An invalid time grid was passed to propagate_grid() in an adaptive Taylor "
+                                   "integrator: two consecutive grid values are too close to each other"));
+
+    // The same in a longer grid, with the pair of close values at the end.
+    const auto m3 = nextafter(m2, inf);
+    REQUIRE(m3 - m2 == 0);
+    REQUIRE_THROWS_MATCHES(ta.propagate_grid({fp_t(0, prec), m2, m3}), std::invalid_argument,
+                           Message("An invalid time grid was passed to propagate_grid() in an adaptive Taylor "
+                                   "integrator: two consecutive grid values are too close to each other"));
 }
