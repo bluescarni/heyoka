@@ -1,6 +1,17 @@
 Changelog
 =========
 
+7.15.1 (unreleased)
+-------------------
+
+Fix
+~~~
+
+- Fix an assertion failure that could fire, in debug mode, when invoking ``propagate_grid()`` on a
+  multiprecision scalar integrator with extremely small values. The issue originated from the lack of
+  subnormals and gradual underflow in MPFR
+  (`#581 <https://github.com/bluescarni/heyoka/pull/581>`__).
+
 7.15.0 (2026-12-03)
 -------------------
 
