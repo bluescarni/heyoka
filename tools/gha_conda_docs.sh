@@ -17,7 +17,7 @@ bash miniconda.sh -b -p $HOME/miniconda
 conda create -y -p $deps_dir c-compiler cxx-compiler cmake \
     llvmdev sqlite tbb-devel tbb libboost-devel 'mppp=3.*' sleef xtensor \
     xtensor-blas blas blas-devel fmt spdlog ninja openssl \
-    'sphinxcontrib-bibtex=2.6.*' 'sphinx=8.*' 'sphinx-book-theme=1.*'
+    'python=3.14.*' 'sphinxcontrib-bibtex=2.6.*' 'sphinx=8.*' 'sphinx-book-theme=1.*'
 source activate $deps_dir
 
 # Create the build dir and cd into it.

@@ -37,12 +37,19 @@ TEST_CASE("grid monotonicity")
 
     auto ta = taylor_adaptive<double>{{prime(x) = v, prime(v) = -x}, {0., 1.}};
 
+    // Grids with repeated consecutive values.
     for (const auto &grid : {std::vector{0., 0., 1.}, std::vector{0., 0., -1.}, std::vector{0., 1., 1.},
-                             std::vector{0., -1., -1.}, std::vector{0., 1., 2., 2.}, std::vector{0., -1., -2., -2.},
-                             std::vector{0., 1., 0.}, std::vector{0., -1., 0.}}) {
-        REQUIRE_THROWS_MATCHES(
-            ta.propagate_grid(grid), std::invalid_argument,
-            Message("A non-monotonic time grid was passed to propagate_grid() in an adaptive Taylor integrator"));
+                             std::vector{0., -1., -1.}, std::vector{0., 1., 2., 2.}, std::vector{0., -1., -2., -2.}}) {
+        REQUIRE_THROWS_MATCHES(ta.propagate_grid(grid), std::invalid_argument,
+                               Message("An invalid time grid was passed to propagate_grid() in an adaptive Taylor "
+                                       "integrator: two consecutive grid values are too close to each other"));
+    }
+
+    // Grids changing direction.
+    for (const auto &grid : {std::vector{0., 1., 0.}, std::vector{0., -1., 0.}}) {
+        REQUIRE_THROWS_MATCHES(ta.propagate_grid(grid), std::invalid_argument,
+                               Message("An invalid time grid was passed to propagate_grid() in an adaptive Taylor "
+                                       "integrator: the grid is not monotonic"));
     }
 
     // Valid grids in both directions.

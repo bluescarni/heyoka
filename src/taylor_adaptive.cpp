@@ -1412,6 +1412,10 @@ taylor_adaptive<T>::propagate_until_impl(detail::dfloat<T> t, const std::size_t 
     // NOTE: for mppp::real, manipulations on rem_time involve only t and m_time: t has been rounded to the integrator
     // precision, and m_time is modified only by step_impl() and by the snap to t below (both of which preserve the
     // precision). Thus, rem_time will always keep the correct precision.
+    //
+    // NOTE: for mppp::real, due to the lack of gradual underflow in MPFR, rem_time could come out zero even if t !=
+    // m_time (this requires numbers absurdly small in magnitude). This will result in a single zero step followed by
+    // the time snapping to t.
     auto rem_time = t - m_time;
 
     // Check it.
@@ -1678,8 +1682,8 @@ taylor_adaptive<T>::propagate_grid_impl(std::vector<T> grid, std::size_t max_ste
 
     constexpr auto nf_err_msg
         = "A non-finite time value was passed to propagate_grid() in an adaptive Taylor integrator";
-    constexpr auto ig_err_msg
-        = "A non-monotonic time grid was passed to propagate_grid() in an adaptive Taylor integrator";
+    constexpr auto ig_err_msg_tplt
+        = "An invalid time grid was passed to propagate_grid() in an adaptive Taylor integrator: {}";
 
     // Check the first point.
     if (!isfinite(grid[0])) [[unlikely]] {
@@ -1694,23 +1698,39 @@ taylor_adaptive<T>::propagate_grid_impl(std::vector<T> grid, std::size_t max_ste
     }
 
     if (grid.size() > 1u) {
-        // Establish the direction of the grid from the first two points.
-        if (!isfinite(grid[1])) [[unlikely]] {
-            throw std::invalid_argument(nf_err_msg);
-        }
-        if (grid[1] == grid[0]) [[unlikely]] {
-            throw std::invalid_argument(ig_err_msg);
-        }
-        const auto grid_direction = grid[1] > grid[0];
+        // Helper to infer the grid direction from the grid values at indices i and i-1. The helper will also check that
+        // grid[i] is finite and that grid[i] - grid[i-1] is not zero.
+        const auto infer_grid_direction = [&](const auto i) {
+            assert(i > 0u);
+            assert(i < grid.size());
 
-        // Check that the remaining points are finite and that they are ordered monotonically.
-        for (decltype(grid.size()) i = 2; i < grid.size(); ++i) {
+            // Finiteness check.
             if (!isfinite(grid[i])) [[unlikely]] {
                 throw std::invalid_argument(nf_err_msg);
             }
 
-            if ((grid[i] == grid[i - 1u]) || (grid[i] > grid[i - 1u]) != grid_direction) [[unlikely]] {
-                throw std::invalid_argument(ig_err_msg);
+            // Compute the direction from the sign of the difference between grid[i] and grid[i-1].
+            const auto diff = grid[i] - grid[i - 1u];
+            const auto dir = static_cast<int>(0 < diff) - static_cast<int>(diff < 0);
+
+            // NOTE: dir == 0 for IEEE floating-point numbers can occur only if grid[i] == grid[i-1], thanks to gradual
+            // underflow. For mppp::real, in corner cases it can happen that dir == 0 even if grid[i] != grid[i-1]. This
+            // happens because MPFR by default does not implement subnormal numbers.
+            if (dir == 0) [[unlikely]] {
+                throw std::invalid_argument(
+                    fmt::format(ig_err_msg_tplt, "two consecutive grid values are too close to each other"));
+            }
+
+            return dir;
+        };
+
+        // Infer the grid direction using elements at indices 0 and 1.
+        const auto grid_dir = infer_grid_direction(1u);
+
+        // Check the remaining points.
+        for (decltype(grid.size()) i = 2; i < grid.size(); ++i) {
+            if (infer_grid_direction(i) != grid_dir) [[unlikely]] {
+                throw std::invalid_argument(fmt::format(ig_err_msg_tplt, "the grid is not monotonic"));
             }
         }
     }

@@ -2045,6 +2045,10 @@ taylor_adaptive_batch<T>::propagate_grid_impl(const std::vector<T> &grid_, const
     if (n_grid_points > 1u) {
         // Establish the direction of each batch element from the first two rows of the grid.
         //
+        // NOTE: in the scalar integrator, the checking logic is a bit different because there we have to accommodate
+        // mppp::real, where, due to the lack of subnormals, a != b does not imply a-b != 0. In the batch integrator, we
+        // assume standard IEEE arithmetic, so this complication does not arise.
+        //
         // NOTE: use boost's vector, instead of std::vector, in order to avoid the bool specialisation.
         boost::container::vector<bool> grid_directions;
         grid_directions.reserve(m_batch_size);

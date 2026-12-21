@@ -156,23 +156,23 @@ TEST_CASE("propagate grid scalar")
         ta.propagate_grid({1., std::numeric_limits<double>::infinity()}), std::invalid_argument,
         Message("A non-finite time value was passed to propagate_grid() in an adaptive Taylor integrator"));
 
-    REQUIRE_THROWS_MATCHES(
-        ta.propagate_grid({1., 2., 1.}), std::invalid_argument,
-        Message("A non-monotonic time grid was passed to propagate_grid() in an adaptive Taylor integrator"));
+    REQUIRE_THROWS_MATCHES(ta.propagate_grid({1., 2., 1.}), std::invalid_argument,
+                           Message("An invalid time grid was passed to propagate_grid() in an adaptive Taylor "
+                                   "integrator: the grid is not monotonic"));
 
-    REQUIRE_THROWS_MATCHES(
-        ta.propagate_grid({-1., -2., 1.}), std::invalid_argument,
-        Message("A non-monotonic time grid was passed to propagate_grid() in an adaptive Taylor integrator"));
+    REQUIRE_THROWS_MATCHES(ta.propagate_grid({-1., -2., 1.}), std::invalid_argument,
+                           Message("An invalid time grid was passed to propagate_grid() in an adaptive Taylor "
+                                   "integrator: the grid is not monotonic"));
 
-    REQUIRE_THROWS_MATCHES(
-        ta.propagate_grid({0., 0., 1.}), std::invalid_argument,
-        Message("A non-monotonic time grid was passed to propagate_grid() in an adaptive Taylor integrator"));
-    REQUIRE_THROWS_MATCHES(
-        ta.propagate_grid({0., 1., 1.}), std::invalid_argument,
-        Message("A non-monotonic time grid was passed to propagate_grid() in an adaptive Taylor integrator"));
-    REQUIRE_THROWS_MATCHES(
-        ta.propagate_grid({0., 1., 2., 2.}), std::invalid_argument,
-        Message("A non-monotonic time grid was passed to propagate_grid() in an adaptive Taylor integrator"));
+    REQUIRE_THROWS_MATCHES(ta.propagate_grid({0., 0., 1.}), std::invalid_argument,
+                           Message("An invalid time grid was passed to propagate_grid() in an adaptive Taylor "
+                                   "integrator: two consecutive grid values are too close to each other"));
+    REQUIRE_THROWS_MATCHES(ta.propagate_grid({0., 1., 1.}), std::invalid_argument,
+                           Message("An invalid time grid was passed to propagate_grid() in an adaptive Taylor "
+                                   "integrator: two consecutive grid values are too close to each other"));
+    REQUIRE_THROWS_MATCHES(ta.propagate_grid({0., 1., 2., 2.}), std::invalid_argument,
+                           Message("An invalid time grid was passed to propagate_grid() in an adaptive Taylor "
+                                   "integrator: two consecutive grid values are too close to each other"));
     REQUIRE_THROWS_MATCHES(
         ta.propagate_grid({1.}), std::invalid_argument,
         Message("When invoking propagate_grid(), the first element of the time grid "
